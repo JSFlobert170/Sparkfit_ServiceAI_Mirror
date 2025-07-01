@@ -1,0 +1,340 @@
+const prisma = require('../prisma'); // Ton fichier qui expose PrismaClient
+const { OpenAI } = require('openai');
+
+// Configuration OpenAI (optionnel)
+const openai = process.env.OPENAI_API_KEY ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY }) : null;
+
+// Base d'exercices complète pour génération dynamique
+const EXERCISE_DATABASE = {
+  'perte de poids': [
+    { name: 'Burpees', description: 'Exercice complet cardio-musculaire', category: 'cardio', intensity: 'high' },
+    { name: 'Mountain Climbers', description: 'Exercice cardio et core intensif', category: 'cardio', intensity: 'high' },
+    { name: 'Jumping Jacks', description: 'Cardio complet dynamique', category: 'cardio', intensity: 'medium' },
+    { name: 'High Knees', description: 'Cardio intensif genoux hauts', category: 'cardio', intensity: 'high' },
+    { name: 'Squat Jumps', description: 'Plyométrie pour jambes', category: 'legs', intensity: 'high' },
+    { name: 'Push-up to T', description: 'Pompes avec rotation', category: 'upper', intensity: 'medium' },
+    { name: 'Plank Jacks', description: 'Gainage dynamique', category: 'core', intensity: 'medium' },
+    { name: 'Bicycle Crunches', description: 'Abdos dynamiques', category: 'core', intensity: 'medium' }
+  ],
+  'prise de masse': [
+    { name: 'Développé couché', description: 'Développement pectoraux', category: 'upper', intensity: 'high' },
+    { name: 'Squats', description: 'Développement jambes', category: 'legs', intensity: 'high' },
+    { name: 'Deadlift', description: 'Exercice complet de force', category: 'full', intensity: 'high' },
+    { name: 'Tractions', description: 'Développement dos', category: 'upper', intensity: 'high' },
+    { name: 'Dips', description: 'Développement triceps', category: 'upper', intensity: 'medium' },
+    { name: 'Overhead Press', description: 'Développement épaules', category: 'upper', intensity: 'high' },
+    { name: 'Romanian Deadlift', description: 'Ischio-jambiers et fessiers', category: 'legs', intensity: 'high' },
+    { name: 'Pull-ups', description: 'Dorsaux et biceps', category: 'upper', intensity: 'high' }
+  ],
+  'endurance': [
+    { name: 'Running en place', description: 'Cardio longue durée', category: 'cardio', intensity: 'medium' },
+    { name: 'Cycling', description: 'Endurance cardiovasculaire', category: 'cardio', intensity: 'medium' },
+    { name: 'Elliptique', description: 'Cardio complet faible impact', category: 'cardio', intensity: 'medium' },
+    { name: 'Squats endurance', description: 'Résistance musculaire jambes', category: 'legs', intensity: 'low' },
+    { name: 'Push-ups endurance', description: 'Résistance haut du corps', category: 'upper', intensity: 'low' },
+    { name: 'Plank hold', description: 'Endurance core', category: 'core', intensity: 'medium' },
+    { name: 'Lunges walking', description: 'Endurance dynamique jambes', category: 'legs', intensity: 'medium' }
+  ],
+  'tonification': [
+    { name: 'Pompes', description: 'Tonification pectoraux', category: 'upper', intensity: 'medium' },
+    { name: 'Squats', description: 'Tonification jambes', category: 'legs', intensity: 'medium' },
+    { name: 'Lunges', description: 'Tonification jambes et fessiers', category: 'legs', intensity: 'medium' },
+    { name: 'Plank', description: 'Renforcement core', category: 'core', intensity: 'medium' },
+    { name: 'Side plank', description: 'Tonification obliques', category: 'core', intensity: 'medium' },
+    { name: 'Tricep dips', description: 'Tonification triceps', category: 'upper', intensity: 'medium' },
+    { name: 'Glute bridges', description: 'Tonification fessiers', category: 'legs', intensity: 'low' }
+  ]
+};
+
+// Générations de variations d'exercices plus intelligente
+function generateIntelligentPlan(dates, profile) {
+  const goal = normalizeGoal(profile?.fitness_goal?.toLowerCase() || 'tonification');
+  const intensity = profile?.intensity?.toLowerCase() || 'modéré';
+  const age = profile?.age || 30;
+  const weight = profile?.weight || 70;
+  
+  const exercises = EXERCISE_DATABASE[goal] || EXERCISE_DATABASE['tonification'];
+  
+  return dates.map((date, dayIndex) => {
+    // Logique de périodisation intelligente
+    const weekProgression = dayIndex < 3 ? 'building' : dayIndex < 6 ? 'intensity' : 'recovery';
+    
+    // Sélection d'exercices variés par jour
+    const dayExercises = generateDayExercises(exercises, dayIndex, weekProgression, intensity, goal);
+    
+    // Calcul intelligent de durée et calories
+    const baseDuration = calculateBaseDuration(goal, intensity, age);
+    const duration = adjustDurationByDay(baseDuration, dayIndex, weekProgression);
+    const calories = calculateCalories(duration, intensity, weight, goal);
+    
+    return {
+      date: date,
+      duration: duration,
+      calories_burned: calories,
+      details: dayExercises
+    };
+  });
+}
+
+function normalizeGoal(goal) {
+  const goalMapping = {
+    'lose_weight': 'perte de poids',
+    'gain_muscle': 'prise de masse',
+    'build_endurance': 'endurance',
+    'tone_body': 'tonification'
+  };
+  return goalMapping[goal] || goal;
+}
+
+function generateDayExercises(exercisePool, dayIndex, weekProgression, intensity, goal) {
+  const numExercises = intensity === 'élevé' ? 6 : intensity === 'faible' ? 4 : 5;
+  
+  // Rotation intelligente des exercices par jour
+  const dayShift = dayIndex * 2;
+  const selectedExercises = [];
+  
+  for (let i = 0; i < numExercises; i++) {
+    const exerciseIndex = (i + dayShift) % exercisePool.length;
+    const exercise = exercisePool[exerciseIndex];
+    
+    const workoutDetail = {
+      sets: calculateSets(exercise, weekProgression, intensity),
+      reps: calculateReps(exercise, goal, weekProgression, intensity),
+      weight: calculateWeight(exercise, goal, intensity),
+      exercise: {
+        name: exercise.name,
+        description: `${exercise.description} - ${generatePersonalizedTip(exercise, goal)}`,
+        goal_type: goal
+      }
+    };
+    
+    selectedExercises.push(workoutDetail);
+  }
+  
+  return selectedExercises;
+}
+
+function calculateSets(exercise, weekProgression, intensity) {
+  let baseSets = exercise.category === 'cardio' ? 4 : 3;
+  if (weekProgression === 'intensity') baseSets += 1;
+  if (intensity === 'élevé') baseSets += 1;
+  if (intensity === 'faible') baseSets = Math.max(2, baseSets - 1);
+  return baseSets;
+}
+
+function calculateReps(exercise, goal, weekProgression, intensity) {
+  let baseReps;
+  
+  if (exercise.category === 'cardio') {
+    baseReps = goal === 'perte de poids' ? 30 : 20;
+  } else if (goal === 'prise de masse') {
+    baseReps = 8;
+  } else if (goal === 'endurance') {
+    baseReps = 20;
+  } else {
+    baseReps = 12;
+  }
+  
+  // Variations intelligentes
+  if (weekProgression === 'intensity') baseReps += 2;
+  if (intensity === 'élevé') baseReps += 3;
+  if (intensity === 'faible') baseReps = Math.max(5, baseReps - 3);
+  
+  return baseReps;
+}
+
+function calculateWeight(exercise, goal, intensity) {
+  if (exercise.category === 'cardio' || exercise.category === 'core') return 0;
+  
+  let baseWeight;
+  if (goal === 'prise de masse') {
+    baseWeight = exercise.category === 'legs' ? 60 : 40;
+  } else {
+    baseWeight = exercise.category === 'legs' ? 20 : 10;
+  }
+  
+  if (intensity === 'élevé') baseWeight += 10;
+  if (intensity === 'faible') baseWeight = Math.max(0, baseWeight - 15);
+  
+  return baseWeight;
+}
+
+function calculateBaseDuration(goal, intensity, age) {
+  let base = 45;
+  if (goal === 'prise de masse') base = 60;
+  if (goal === 'endurance') base = 50;
+  if (intensity === 'élevé') base += 15;
+  if (intensity === 'faible') base -= 15;
+  if (age > 50) base -= 10;
+  return Math.max(20, base);
+}
+
+function adjustDurationByDay(baseDuration, dayIndex, weekProgression) {
+  if (dayIndex === 6) return Math.max(20, baseDuration - 20); // Jour de récupération
+  if (weekProgression === 'intensity') return baseDuration + 10;
+  return baseDuration;
+}
+
+function calculateCalories(duration, intensity, weight, goal) {
+  let caloriesPerMinute;
+  if (intensity === 'élevé') caloriesPerMinute = 12;
+  else if (intensity === 'faible') caloriesPerMinute = 6;
+  else caloriesPerMinute = 9;
+  
+  // Ajustement selon le poids
+  const weightFactor = weight / 70; // Référence 70kg
+  
+  return Math.round(duration * caloriesPerMinute * weightFactor);
+}
+
+function generatePersonalizedTip(exercise, goal) {
+  const tips = {
+    'perte de poids': 'Maintenir un rythme élevé pour maximiser la combustion des graisses',
+    'prise de masse': 'Focus sur la forme et le contrôle du mouvement',
+    'endurance': 'Maintenir un rythme constant et contrôlé',
+    'tonification': 'Concentrez-vous sur la contraction musculaire'
+  };
+  return tips[goal] || 'Maintenez une bonne forme';
+}
+
+async function generateWithOpenAI(dates, profile) {
+  if (!openai) {
+    console.log('OpenAI non configuré, utilisation du générateur intelligent');
+    return generateIntelligentPlan(dates, profile);
+  }
+
+  try {
+    const prompt = `Tu es un coach sportif expert. Génère un plan d'entraînement de 7 jours PERSONNALISÉ pour:
+    
+    PROFIL UTILISATEUR:
+    - Âge: ${profile?.age} ans
+    - Poids: ${profile?.weight} kg  
+    - Taille: ${profile?.height} cm
+    - Objectif: ${profile?.fitness_goal}
+    - Intensité: ${profile?.intensity}
+    
+    DATES: ${dates.join(', ')}
+    
+    EXIGENCES:
+    1. EXACTEMENT 7 jours d'entraînement
+    2. Exercices VARIÉS et PERSONNALISÉS selon le profil
+    3. Progression intelligente sur la semaine
+    4. minimum 5 exercices par jour avec sets/reps/poids adaptés
+    5. ne génère pas moins de 5 exercices par jour.
+    FORMAT JSON OBLIGATOIRE (sans commentaires):
+    [
+      {
+        "date": "${dates[0]}",
+        "duration": 45,
+        "calories_burned": 350,
+        "details": [
+          {
+            "sets": 3,
+            "reps": 12,
+            "weight": 20,
+            "exercise": {
+              "name": "Nom exercice",
+              "description": "Description personnalisée selon profil",
+              "goal_type": "${profile?.fitness_goal || 'fitness'}"
+            }
+          }
+        ]
+      }
+    ]
+    
+    RÉPONDS UNIQUEMENT avec le JSON, rien d'autre.`;
+
+    const completion = await openai.chat.completions.create({
+      model: "gpt-3.5-turbo",
+      messages: [
+        { role: "system", content: "Tu es un coach sportif expert. Réponds UNIQUEMENT en JSON valide." },
+        { role: "user", content: prompt }
+      ],
+      max_tokens: 4000,
+      temperature: 0.8
+    });
+
+    const rawContent = completion.choices[0].message.content;
+    const cleanJson = extractJson(rawContent);
+    const data = JSON.parse(cleanJson);
+    
+    if (data.length === 7) {
+      console.log('Plan généré avec OpenAI avec succès');
+      return data;
+    }
+    
+  } catch (error) {
+    console.error('Erreur OpenAI:', error.message);
+  }
+  
+  console.log('Fallback vers générateur intelligent');
+  return generateIntelligentPlan(dates, profile);
+}
+
+function extractJson(text) {
+  const firstBracket = text.indexOf('[');
+  const lastBracket = text.lastIndexOf(']');
+  
+  if (firstBracket === -1 || lastBracket === -1) {
+    throw new Error('JSON array non trouvé');
+  }
+  
+  return text.substring(firstBracket, lastBracket + 1);
+}
+
+function generateDates() {
+  const today = new Date();
+  const dates = [];
+  for (let i = 0; i < 7; i++) {
+    const date = new Date(today);
+    date.setDate(today.getDate() + i);
+    dates.push(date.toISOString().split('T')[0] + 'T08:00:00Z');
+  }
+  return dates;
+}
+
+exports.generateWorkoutPlan = async (req, res) => {
+  const userId = req.userToken.id;
+  console.log('🎯 Génération plan IA pour utilisateur:', userId);
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { user_id: userId },
+      include: { profile: true },
+    });
+
+    let profile;
+    if (!user?.profile) {
+      console.log('📝 Profil non trouvé, profil par défaut');
+      profile = {
+        age: 30,
+        weight: 70,
+        height: 170,
+        fitness_goal: 'tonification',
+        intensity: 'modéré'
+      };
+    } else {
+      profile = user.profile;
+    }
+
+    const dates = generateDates();
+
+    console.log('👤 Profil utilisateur:', {
+      age: profile?.age,
+      weight: profile?.weight,
+      fitness_goal: profile?.fitness_goal,
+      intensity: profile?.intensity
+    });
+
+    // Génération avec IA (OpenAI si disponible, sinon IA simulée intelligente)
+    const data = await generateWithOpenAI(dates, profile);
+    
+    console.log(`✅ Plan IA généré: ${data.length} jours personnalisés`);
+    res.json({ plan: data });
+
+  } catch (err) {
+    console.error('❌ Erreur génération plan IA:', err);
+    res.status(500).json({ error: "Erreur interne" });
+  }
+};
+
