@@ -295,7 +295,7 @@ function generateDates() {
 
 exports.generateWorkoutPlan = async (req, res) => {
   const userId = req.userToken.id;
-  console.log('🎯 Génération plan IA pour utilisateur:', userId);
+          console.log('[AI] Génération plan IA pour utilisateur:', userId);
 
   try {
     const user = await prisma.user.findUnique({
@@ -329,11 +329,11 @@ exports.generateWorkoutPlan = async (req, res) => {
     // Génération avec IA (OpenAI si disponible, sinon IA simulée intelligente)
     const data = await generateWithOpenAI(dates, profile);
     
-    console.log(`✅ Plan IA généré: ${data.length} jours personnalisés`);
+            console.log(`[SUCCESS] Plan IA généré: ${data.length} jours personnalisés`);
     res.json({ plan: data });
 
   } catch (err) {
-    console.error('❌ Erreur génération plan IA:', err);
+            console.error('[ERROR] Erreur génération plan IA:', err);
     res.status(500).json({ error: "Erreur interne" });
   }
 };
