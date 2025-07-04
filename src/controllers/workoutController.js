@@ -7,51 +7,52 @@ const openai = process.env.OPENAI_API_KEY ? new OpenAI({ apiKey: process.env.OPE
 // Base d'exercices complète pour génération dynamique
 const EXERCISE_DATABASE = {
   'perte de poids': [
-    { name: 'Burpees', description: 'Exercice complet cardio-musculaire', category: 'cardio', intensity: 'high' },
-    { name: 'Mountain Climbers', description: 'Exercice cardio et core intensif', category: 'cardio', intensity: 'high' },
-    { name: 'Jumping Jacks', description: 'Cardio complet dynamique', category: 'cardio', intensity: 'medium' },
-    { name: 'High Knees', description: 'Cardio intensif genoux hauts', category: 'cardio', intensity: 'high' },
-    { name: 'Squat Jumps', description: 'Plyométrie pour jambes', category: 'legs', intensity: 'high' },
-    { name: 'Push-up to T', description: 'Pompes avec rotation', category: 'upper', intensity: 'medium' },
-    { name: 'Plank Jacks', description: 'Gainage dynamique', category: 'core', intensity: 'medium' },
-    { name: 'Bicycle Crunches', description: 'Abdos dynamiques', category: 'core', intensity: 'medium' }
+    { name: 'Sprints', description: 'Sprint haute intensité', category: 'cardio', intensity: 'high', unit: 'meters', defaultValue: 100 },
+    { name: 'Burpees', description: 'Exercice complet cardio-musculaire', category: 'cardio', intensity: 'high', bodyweight: true },
+    { name: 'Mountain Climbers', description: 'Exercice cardio et core intensif', category: 'cardio', intensity: 'high', bodyweight: true },
+    { name: 'Jumping Jacks', description: 'Cardio complet dynamique', category: 'cardio', intensity: 'medium', bodyweight: true },
+    { name: 'High Knees', description: 'Cardio intensif genoux hauts', category: 'cardio', intensity: 'high', bodyweight: true },
+    { name: 'Squat Jumps', description: 'Plyométrie pour jambes', category: 'legs', intensity: 'high', bodyweight: true },
+    { name: 'Push-up to T', description: 'Pompes avec rotation', category: 'upper', intensity: 'medium', bodyweight: true },
+    { name: 'Plank Jacks', description: 'Gainage dynamique', category: 'core', intensity: 'medium', bodyweight: true },
+    { name: 'Bicycle Crunches', description: 'Abdos dynamiques', category: 'core', intensity: 'medium', bodyweight: true }
   ],
   'prise de masse': [
     { name: 'Développé couché', description: 'Développement pectoraux', category: 'upper', intensity: 'high' },
-    { name: 'Squats', description: 'Développement jambes', category: 'legs', intensity: 'high' },
+    { name: 'Squats avec barre', description: 'Développement jambes', category: 'legs', intensity: 'high' },
     { name: 'Deadlift', description: 'Exercice complet de force', category: 'full', intensity: 'high' },
-    { name: 'Tractions', description: 'Développement dos', category: 'upper', intensity: 'high' },
-    { name: 'Dips', description: 'Développement triceps', category: 'upper', intensity: 'medium' },
+    { name: 'Tractions', description: 'Développement dos', category: 'upper', intensity: 'high', bodyweight: true },
+    { name: 'Dips', description: 'Développement triceps', category: 'upper', intensity: 'medium', bodyweight: true },
     { name: 'Overhead Press', description: 'Développement épaules', category: 'upper', intensity: 'high' },
     { name: 'Romanian Deadlift', description: 'Ischio-jambiers et fessiers', category: 'legs', intensity: 'high' },
-    { name: 'Pull-ups', description: 'Dorsaux et biceps', category: 'upper', intensity: 'high' }
+    { name: 'Pull-ups', description: 'Dorsaux et biceps', category: 'upper', intensity: 'high', bodyweight: true }
   ],
   'endurance': [
-    { name: 'Running en place', description: 'Cardio longue durée', category: 'cardio', intensity: 'medium' },
-    { name: 'Cycling', description: 'Endurance cardiovasculaire', category: 'cardio', intensity: 'medium' },
-    { name: 'Elliptique', description: 'Cardio complet faible impact', category: 'cardio', intensity: 'medium' },
-    { name: 'Squats endurance', description: 'Résistance musculaire jambes', category: 'legs', intensity: 'low' },
-    { name: 'Push-ups endurance', description: 'Résistance haut du corps', category: 'upper', intensity: 'low' },
-    { name: 'Plank hold', description: 'Endurance core', category: 'core', intensity: 'medium' },
-    { name: 'Lunges walking', description: 'Endurance dynamique jambes', category: 'legs', intensity: 'medium' }
+    { name: 'Running en place', description: 'Cardio longue durée', category: 'cardio', intensity: 'medium', bodyweight: true },
+    { name: 'Cycling', description: 'Endurance cardiovasculaire', category: 'cardio', intensity: 'medium', bodyweight: true },
+    { name: 'Elliptique', description: 'Cardio complet faible impact', category: 'cardio', intensity: 'medium', bodyweight: true },
+    { name: 'Squats', description: 'Résistance musculaire jambes', category: 'legs', intensity: 'low', bodyweight: true },
+    { name: 'Push-ups', description: 'Résistance haut du corps', category: 'upper', intensity: 'low', bodyweight: true },
+    { name: 'Plank hold', description: 'Endurance core', category: 'core', intensity: 'medium', bodyweight: true },
+    { name: 'Lunges', description: 'Endurance dynamique jambes', category: 'legs', intensity: 'medium', bodyweight: true }
   ],
   'tonification': [
-    { name: 'Pompes', description: 'Tonification pectoraux', category: 'upper', intensity: 'medium' },
-    { name: 'Squats', description: 'Tonification jambes', category: 'legs', intensity: 'medium' },
-    { name: 'Lunges', description: 'Tonification jambes et fessiers', category: 'legs', intensity: 'medium' },
-    { name: 'Plank', description: 'Renforcement core', category: 'core', intensity: 'medium' },
-    { name: 'Side plank', description: 'Tonification obliques', category: 'core', intensity: 'medium' },
-    { name: 'Tricep dips', description: 'Tonification triceps', category: 'upper', intensity: 'medium' },
-    { name: 'Glute bridges', description: 'Tonification fessiers', category: 'legs', intensity: 'low' }
+    { name: 'Pompes', description: 'Tonification pectoraux', category: 'upper', intensity: 'medium', bodyweight: true },
+    { name: 'Squats', description: 'Tonification jambes', category: 'legs', intensity: 'medium', bodyweight: true },
+    { name: 'Lunges', description: 'Tonification jambes et fessiers', category: 'legs', intensity: 'medium', bodyweight: true },
+    { name: 'Plank', description: 'Renforcement core', category: 'core', intensity: 'medium', bodyweight: true },
+    { name: 'Side plank', description: 'Tonification obliques', category: 'core', intensity: 'medium', bodyweight: true },
+    { name: 'Tricep dips', description: 'Tonification triceps', category: 'upper', intensity: 'medium', bodyweight: true },
+    { name: 'Glute bridges', description: 'Tonification fessiers', category: 'legs', intensity: 'low', bodyweight: true }
   ]
 };
 
 // Constantes pour les calculs
 const EXERCISE_INTENSITY = {
   cardio: {
-    low: { met: 4, timePerRep: 30 },    // secondes par répétition
-    medium: { met: 6, timePerRep: 25 },
-    high: { met: 8, timePerRep: 20 }
+    low: { met: 4, timePerRep: 30, sprintDistance: 50 },    // mètres pour sprint
+    medium: { met: 6, timePerRep: 25, sprintDistance: 100 },
+    high: { met: 8, timePerRep: 20, sprintDistance: 200 }
   },
   strength: {
     low: { met: 3, timePerRep: 4 },     // secondes par répétition
@@ -269,40 +270,78 @@ function calculateSets(exercise, weekProgression, intensity) {
 }
 
 function calculateReps(exercise, goal, weekProgression, intensity) {
-  let baseReps;
-  
-  if (exercise.category === 'cardio') {
-    baseReps = goal === 'perte de poids' ? 30 : 20;
-  } else if (goal === 'prise de masse') {
-    baseReps = 8;
-  } else if (goal === 'endurance') {
-    baseReps = 20;
-  } else {
-    baseReps = 12;
+  // Pour les sprints, on utilise la distance définie
+  if (exercise.name === 'Sprints') {
+    return exercise.defaultValue || EXERCISE_INTENSITY.cardio.medium.sprintDistance;
   }
-  
-  // Variations intelligentes
-  if (weekProgression === 'intensity') baseReps += 2;
-  if (intensity === 'élevé') baseReps += 3;
-  if (intensity === 'faible') baseReps = Math.max(5, baseReps - 3);
-  
-  return baseReps;
+
+  // Pour les autres exercices cardio
+  if (exercise.category === 'cardio') {
+    const intensityLevel = intensity === 'élevé' ? 'high' : 
+                          (intensity === 'faible' ? 'low' : 'medium');
+    return Math.round(EXERCISE_INTENSITY.cardio[intensityLevel].timePerRep);
+  }
+
+  // Pour les exercices de force
+  let baseReps;
+  switch (goal) {
+    case 'prise de masse':
+      baseReps = 8;
+      break;
+    case 'perte de poids':
+      baseReps = 12;
+      break;
+    case 'endurance':
+      baseReps = 15;
+      break;
+    default:
+      baseReps = 10;
+  }
+
+  // Ajustements selon la progression
+  switch (weekProgression) {
+    case 'building':
+      return baseReps;
+    case 'intensity':
+      return Math.round(baseReps * 1.2);
+    case 'recovery':
+      return Math.round(baseReps * 0.8);
+    default:
+      return baseReps;
+  }
 }
 
 function calculateWeight(exercise, goal, intensity) {
-  if (exercise.category === 'cardio' || exercise.category === 'core') return 0;
-  
-  let baseWeight;
-  if (goal === 'prise de masse') {
-    baseWeight = exercise.category === 'legs' ? 60 : 40;
-  } else {
-    baseWeight = exercise.category === 'legs' ? 20 : 10;
+  // Pas de poids pour les exercices de poids du corps
+  if (exercise.bodyweight || exercise.category === 'cardio') {
+    return 0;
   }
+
+  // Base weight selon le type d'exercice et l'objectif
+  let baseWeight = 0;
   
-  if (intensity === 'élevé') baseWeight += 10;
-  if (intensity === 'faible') baseWeight = Math.max(0, baseWeight - 15);
-  
-  return baseWeight;
+  switch (goal) {
+    case 'prise de masse':
+      baseWeight = 30;
+      break;
+    case 'perte de poids':
+      baseWeight = 15;
+      break;
+    case 'endurance':
+      baseWeight = 10;
+      break;
+    default:
+      baseWeight = 20;
+  }
+
+  // Ajustements selon l'intensité
+  if (intensity === 'élevé') {
+    baseWeight *= 1.2;
+  } else if (intensity === 'faible') {
+    baseWeight *= 0.8;
+  }
+
+  return Math.round(baseWeight);
 }
 
 function calculateBaseDuration(goal, intensity, age) {
