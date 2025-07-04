@@ -46,7 +46,155 @@ const EXERCISE_DATABASE = {
   ]
 };
 
-// Générations de variations d'exercices plus intelligente
+// Constantes pour les calculs
+const EXERCISE_INTENSITY = {
+  cardio: {
+    low: { met: 4, timePerRep: 30 },    // secondes par répétition
+    medium: { met: 6, timePerRep: 25 },
+    high: { met: 8, timePerRep: 20 }
+  },
+  strength: {
+    low: { met: 3, timePerRep: 4 },     // secondes par répétition
+    medium: { met: 5, timePerRep: 3 },
+    high: { met: 7, timePerRep: 2.5 }
+  },
+  compound: {
+    low: { met: 4, timePerRep: 5 },     // secondes par répétition
+    medium: { met: 6, timePerRep: 4 },
+    high: { met: 8, timePerRep: 3 }
+  }
+};
+
+const REST_PERIODS = {
+  'prise de masse': { between_sets: 90, between_exercises: 120 },  // secondes
+  'perte de poids': { between_sets: 30, between_exercises: 60 },
+  'endurance': { between_sets: 45, between_exercises: 90 },
+  'tonification': { between_sets: 60, between_exercises: 90 }
+};
+
+// Fonction utilitaire pour calculer le temps d'exercice
+function calculateExerciseTime(exercise, intensity) {
+  const exerciseType = exercise.category === 'cardio' ? 'cardio' : 
+                      (exercise.category === 'compound' ? 'compound' : 'strength');
+  const intensityLevel = intensity === 'élevé' ? 'high' : 
+                        (intensity === 'faible' ? 'low' : 'medium');
+  
+  const { timePerRep } = EXERCISE_INTENSITY[exerciseType][intensityLevel];
+  return (exercise.sets * exercise.reps * timePerRep) / 60; // Conversion en minutes
+}
+
+// Fonction utilitaire pour calculer le temps de repos
+function calculateRestTime(goal, exercise) {
+  const restPeriods = REST_PERIODS[goal];
+  const totalRestBetweenSets = (exercise.sets - 1) * restPeriods.between_sets;
+  return totalRestBetweenSets / 60; // Conversion en minutes
+}
+
+function calculateWorkoutDuration(exercises, goal, intensity) {
+  let totalDuration = 0;
+  const restPeriods = REST_PERIODS[goal];
+
+  exercises.forEach((exercise, index) => {
+    // Temps d'exercice
+    totalDuration += calculateExerciseTime(exercise, intensity);
+    
+    // Temps de repos entre les séries
+    totalDuration += calculateRestTime(goal, exercise);
+    
+    // Temps de repos entre les exercices (sauf pour le dernier)
+    if (index < exercises.length - 1) {
+      totalDuration += restPeriods.between_exercises / 60;
+    }
+  });
+
+  // Ajouter 5 minutes pour l'échauffement et 5 minutes pour le retour au calme
+  totalDuration += 10;
+
+  return Math.round(totalDuration);
+}
+
+function calculateTotalCalories(exercises, intensity, weight, goal, duration) {
+  let totalCalories = 0;
+
+  exercises.forEach(exercise => {
+    const exerciseType = exercise.category === 'cardio' ? 'cardio' : 
+                        (exercise.category === 'compound' ? 'compound' : 'strength');
+    const intensityLevel = intensity === 'élevé' ? 'high' : 
+                          (intensity === 'faible' ? 'low' : 'medium');
+    
+    const { met } = EXERCISE_INTENSITY[exerciseType][intensityLevel];
+    
+    // Temps effectif de l'exercice en heures
+    const exerciseTime = calculateExerciseTime(exercise, intensity) / 60;
+    
+    // Calories pour cet exercice
+    let exerciseCalories = met * weight * exerciseTime * 60;
+    
+    // Facteurs d'ajustement selon le type d'exercice et l'intensité
+    if (exercise.weight > 0) {
+      // Bonus pour les exercices avec charge
+      exerciseCalories *= (1 + (exercise.weight / 100));
+    }
+    
+    if (exerciseType === 'compound') {
+      // Bonus pour les exercices composés
+      exerciseCalories *= 1.2;
+    }
+    
+    totalCalories += exerciseCalories;
+  });
+
+  // Calories pendant les périodes de repos (MET = 2)
+  const restTime = (duration - exercises.reduce((acc, ex) => 
+    acc + calculateExerciseTime(ex, intensity), 0)) / 60;
+  totalCalories += 2 * weight * restTime * 60;
+
+  // Ajustements selon l'objectif
+  switch (goal) {
+    case 'perte de poids':
+      totalCalories *= 1.1; // +10% pour favoriser la dépense
+      break;
+    case 'prise de masse':
+      totalCalories *= 0.9; // -10% car focus sur la force
+      break;
+  }
+
+  return Math.round(totalCalories);
+}
+
+function generateDayExercises(exercisePool, dayIndex, weekProgression, intensity, goal) {
+  const numExercises = intensity === 'élevé' ? 6 : intensity === 'faible' ? 4 : 5;
+  const dayShift = dayIndex * 2;
+  const selectedExercises = [];
+  
+  for (let i = 0; i < numExercises; i++) {
+    const exerciseIndex = (i + dayShift) % exercisePool.length;
+    const exercise = exercisePool[exerciseIndex];
+    
+    const workoutDetail = {
+      sets: calculateSets(exercise, weekProgression, intensity),
+      reps: calculateReps(exercise, goal, weekProgression, intensity),
+      weight: calculateWeight(exercise, goal, intensity),
+      exercise: {
+        name: exercise.name,
+        description: `${exercise.description} - ${generatePersonalizedTip(exercise, goal)}`,
+        goal_type: goal,
+        category: exercise.category
+      }
+    };
+    
+    selectedExercises.push(workoutDetail);
+  }
+  
+  // Calculer la durée totale de la séance
+  const duration = calculateWorkoutDuration(selectedExercises, goal, intensity);
+  
+  return {
+    exercises: selectedExercises,
+    duration: duration
+  };
+}
+
 function generateIntelligentPlan(dates, profile) {
   const goal = normalizeGoal(profile?.fitness_goal?.toLowerCase() || 'tonification');
   const intensity = profile?.intensity?.toLowerCase() || 'modéré';
@@ -56,22 +204,20 @@ function generateIntelligentPlan(dates, profile) {
   const exercises = EXERCISE_DATABASE[goal] || EXERCISE_DATABASE['tonification'];
   
   return dates.map((date, dayIndex) => {
-    // Logique de périodisation intelligente
     const weekProgression = dayIndex < 3 ? 'building' : dayIndex < 6 ? 'intensity' : 'recovery';
-    
-    // Sélection d'exercices variés par jour
-    const dayExercises = generateDayExercises(exercises, dayIndex, weekProgression, intensity, goal);
-    
-    // Calcul intelligent de durée et calories
-    const baseDuration = calculateBaseDuration(goal, intensity, age);
-    const duration = adjustDurationByDay(baseDuration, dayIndex, weekProgression);
-    const calories = calculateCalories(duration, intensity, weight, goal);
+    const dayWorkout = generateDayExercises(exercises, dayIndex, weekProgression, intensity, goal);
     
     return {
       date: date,
-      duration: duration,
-      calories_burned: calories,
-      details: dayExercises
+      duration: dayWorkout.duration,
+      calories_burned: calculateTotalCalories(
+        dayWorkout.exercises, 
+        intensity, 
+        weight, 
+        goal, 
+        dayWorkout.duration
+      ),
+      details: dayWorkout.exercises
     };
   });
 }
@@ -160,13 +306,38 @@ function calculateWeight(exercise, goal, intensity) {
 }
 
 function calculateBaseDuration(goal, intensity, age) {
-  let base = 45;
-  if (goal === 'prise de masse') base = 60;
-  if (goal === 'endurance') base = 50;
-  if (intensity === 'élevé') base += 15;
-  if (intensity === 'faible') base -= 15;
-  if (age > 50) base -= 10;
-  return Math.max(20, base);
+  // Durée de base selon l'objectif
+  let base;
+  switch (goal) {
+    case 'prise de masse':
+      base = 65; // Séances plus longues pour la musculation
+      break;
+    case 'endurance':
+      base = 55; // Séances moyennes-longues pour l'endurance
+      break;
+    case 'perte de poids':
+      base = 45; // Séances moyennes pour le cardio
+      break;
+    default: // tonification
+      base = 40; // Séances plus courtes mais intenses
+  }
+
+  // Ajustements selon l'intensité
+  switch (intensity) {
+    case 'élevé':
+      base += 10;
+      break;
+    case 'faible':
+      base -= 10;
+      break;
+  }
+
+  // Ajustements selon l'âge
+  if (age > 60) base -= 15;
+  else if (age > 50) base -= 10;
+  else if (age > 40) base -= 5;
+
+  return Math.max(20, Math.min(90, base)); // Minimum 20min, maximum 90min
 }
 
 function adjustDurationByDay(baseDuration, dayIndex, weekProgression) {
@@ -176,15 +347,35 @@ function adjustDurationByDay(baseDuration, dayIndex, weekProgression) {
 }
 
 function calculateCalories(duration, intensity, weight, goal) {
-  let caloriesPerMinute;
-  if (intensity === 'élevé') caloriesPerMinute = 12;
-  else if (intensity === 'faible') caloriesPerMinute = 6;
-  else caloriesPerMinute = 9;
-  
-  // Ajustement selon le poids
-  const weightFactor = weight / 70; // Référence 70kg
-  
-  return Math.round(duration * caloriesPerMinute * weightFactor);
+  // MET (Metabolic Equivalent of Task) selon l'intensité et l'objectif
+  let met;
+  switch (intensity) {
+    case 'élevé':
+      met = goal === 'prise de masse' ? 8 : 9;
+      break;
+    case 'faible':
+      met = goal === 'endurance' ? 4 : 3;
+      break;
+    default: // modéré
+      met = goal === 'perte de poids' ? 7 : 6;
+  }
+
+  // Formule de calcul des calories : MET × poids (kg) × durée (heures)
+  const durationInHours = duration / 60;
+  const calories = Math.round(met * weight * durationInHours * 60); // Multiplié par 60 pour ajuster à l'heure
+
+  // Ajustements selon l'objectif
+  let finalCalories = calories;
+  switch (goal) {
+    case 'perte de poids':
+      finalCalories *= 1.1; // +10% pour favoriser la dépense
+      break;
+    case 'prise de masse':
+      finalCalories *= 0.9; // -10% car focus sur la force
+      break;
+  }
+
+  return Math.round(finalCalories);
 }
 
 function generatePersonalizedTip(exercise, goal) {
