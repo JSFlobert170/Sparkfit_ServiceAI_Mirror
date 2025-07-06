@@ -168,6 +168,7 @@ function generateDayExercises(exercisePool, dayIndex, weekProgression, intensity
   const dayShift = dayIndex * 2;
   const selectedExercises = [];
   
+  // Sélectionner d'abord les exercices
   for (let i = 0; i < numExercises; i++) {
     const exerciseIndex = (i + dayShift) % exercisePool.length;
     const exercise = exercisePool[exerciseIndex];
@@ -187,10 +188,40 @@ function generateDayExercises(exercisePool, dayIndex, weekProgression, intensity
     selectedExercises.push(workoutDetail);
   }
   
+  // Générer un nom de séance basé sur le focus du jour
+  let workoutName;
+  const categories = selectedExercises.map(ex => ex.exercise.category);
+  const mainCategory = categories.reduce((acc, cat) => {
+    acc[cat] = (acc[cat] || 0) + 1;
+    return acc;
+  }, {});
+  const dominantCategory = Object.entries(mainCategory).sort((a, b) => b[1] - a[1])[0]?.[0];
+  
+  switch(dominantCategory) {
+    case 'cardio':
+      workoutName = `Cardio ${weekProgression === 'intensity' ? 'Intensif' : weekProgression === 'recovery' ? 'Récupération' : 'Progression'}`;
+      break;
+    case 'upper':
+      workoutName = `Haut du Corps ${weekProgression === 'intensity' ? 'Force' : weekProgression === 'recovery' ? 'Tonification' : 'Construction'}`;
+      break;
+    case 'legs':
+      workoutName = `Bas du Corps ${weekProgression === 'intensity' ? 'Force' : weekProgression === 'recovery' ? 'Tonification' : 'Construction'}`;
+      break;
+    case 'core':
+      workoutName = `Core & Stabilité ${weekProgression === 'intensity' ? 'Avancé' : weekProgression === 'recovery' ? 'Basique' : 'Intermédiaire'}`;
+      break;
+    default:
+      workoutName = `Full Body ${weekProgression === 'intensity' ? 'Challenge' : weekProgression === 'recovery' ? 'Équilibré' : 'Progression'}`;
+  }
+  
+  // Ajouter le numéro du jour
+  workoutName = `${workoutName} - Jour ${dayIndex + 1}`;
+  
   // Calculer la durée totale de la séance
   const duration = calculateWorkoutDuration(selectedExercises, goal, intensity);
   
   return {
+    name: workoutName,
     exercises: selectedExercises,
     duration: duration
   };
@@ -451,10 +482,13 @@ async function generateWithOpenAI(dates, profile) {
     3. Progression intelligente sur la semaine
     4. minimum 5 exercices par jour avec sets/reps/poids adaptés
     5. ne génère pas moins de 5 exercices par jour.
+    6. CHAQUE séance doit avoir un nom descriptif et motivant
+    
     FORMAT JSON OBLIGATOIRE (sans commentaires):
     [
       {
         "date": "${dates[0]}",
+        "name": "Nom descriptif de la séance - Jour 1",
         "duration": 45,
         "calories_burned": 350,
         "details": [
