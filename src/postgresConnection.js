@@ -9,13 +9,13 @@ const prisma = new PrismaClient({
   }
 });
 
-// Test de la connexion
+// Test de la connexion dès l'importation
 prisma.$connect()
   .then(() => {
-    console.log('Service IA connecté à la base de données via Prisma');
+    console.log('Connecté à la base de données via Prisma');
   })
   .catch((err) => {
-    console.error('Erreur de connexion à la base de données (Service IA):', err);
-  });
+    console.error('Erreur de connexion à la base de données', err);
+});
 
 module.exports = prisma;

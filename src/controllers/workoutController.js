@@ -1,4 +1,5 @@
-const prisma = require('../prisma'); // Ton fichier qui expose PrismaClient
+const { PrismaClient } = require('@prisma/client');
+const prisma = new PrismaClient();
 const { OpenAI } = require('openai');
 
 // Configuration OpenAI (optionnel)
