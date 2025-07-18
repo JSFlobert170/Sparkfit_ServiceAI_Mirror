@@ -265,33 +265,7 @@ function normalizeGoal(goal) {
   return goalMapping[goal] || goal;
 }
 
-function generateDayExercises(exercisePool, dayIndex, weekProgression, intensity, goal) {
-  const numExercises = intensity === 'élevé' ? 6 : intensity === 'faible' ? 4 : 5;
-  
-  // Rotation intelligente des exercices par jour
-  const dayShift = dayIndex * 2;
-  const selectedExercises = [];
-  
-  for (let i = 0; i < numExercises; i++) {
-    const exerciseIndex = (i + dayShift) % exercisePool.length;
-    const exercise = exercisePool[exerciseIndex];
-    
-    const workoutDetail = {
-      sets: calculateSets(exercise, weekProgression, intensity),
-      reps: calculateReps(exercise, goal, weekProgression, intensity),
-      weight: calculateWeight(exercise, goal, intensity),
-      exercise: {
-        name: exercise.name,
-        description: `${exercise.description} - ${generatePersonalizedTip(exercise, goal)}`,
-        goal_type: goal
-      }
-    };
-    
-    selectedExercises.push(workoutDetail);
-  }
-  
-  return selectedExercises;
-}
+
 
 function calculateSets(exercise, weekProgression, intensity) {
   let baseSets = exercise.category === 'cardio' ? 4 : 3;

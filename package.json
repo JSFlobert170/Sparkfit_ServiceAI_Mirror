@@ -5,7 +5,7 @@
   "scripts": {
     "start": "node src/app.js",
     "dev": "nodemon src/app.js",
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "jest --detectOpenHandles --forceExit",
     "prisma:generate": "cd ../prisma && npm run generate",
     "prisma:migrate": "cd ../prisma && npm run migrate:dev",
     "prisma:studio": "cd ../prisma && npm run studio"
@@ -23,7 +23,9 @@
     "pg": "^8.16.2"
   },
   "devDependencies": {
+    "jest": "^29.7.0",
     "nodemon": "^3.1.10",
-    "prisma": "^6.11.1"
+    "prisma": "^6.11.1",
+    "supertest": "^7.0.0"
   }
 }
