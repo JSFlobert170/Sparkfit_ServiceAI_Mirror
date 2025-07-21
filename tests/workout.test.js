@@ -2,7 +2,6 @@ const request = require('supertest');
 const express = require('express');
 const { PrismaClient } = require('@prisma/client');
 const jwt = require('jsonwebtoken');
-const bcrypt = require('bcrypt');
 
 // Mock Prisma pour éviter les appels à la base de données
 jest.mock('@prisma/client', () => ({
