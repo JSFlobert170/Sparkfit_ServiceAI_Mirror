@@ -5,6 +5,9 @@
   "scripts": {
     "start": "node src/app.js",
     "dev": "nodemon src/app.js",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
     "test": "jest --detectOpenHandles --forceExit",
     "prisma:generate": "cd ../prisma && npm run generate",
     "prisma:migrate": "cd ../prisma && npm run migrate:dev",

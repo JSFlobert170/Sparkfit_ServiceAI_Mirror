@@ -1,17 +1,16 @@
 const request = require('supertest');
 const express = require('express');
 const { PrismaClient } = require('@prisma/client');
-const jwt = require('jsonwebtoken');
 
 // Mock Prisma pour éviter les appels à la base de données
 jest.mock('@prisma/client', () => ({
   PrismaClient: jest.fn().mockImplementation(() => ({
     user: {
-      findUnique: jest.fn()
+      findUnique: jest.fn(),
     },
     $connect: jest.fn(),
-    $disconnect: jest.fn()
-  }))
+    $disconnect: jest.fn(),
+  })),
 }));
 
 // Mock OpenAI
@@ -19,10 +18,10 @@ jest.mock('openai', () => ({
   OpenAI: jest.fn().mockImplementation(() => ({
     chat: {
       completions: {
-        create: jest.fn()
-      }
-    }
-  }))
+        create: jest.fn(),
+      },
+    },
+  })),
 }));
 
 // Créer une app Express pour les tests
@@ -39,7 +38,11 @@ const mockCheckJWT = (req, res, next) => {
 const workoutController = require('../src/controllers/workoutController');
 
 // Route de test
-app.post('/api/workout/generate', mockCheckJWT, workoutController.generateWorkoutPlan);
+app.post(
+  '/api/workout/generate',
+  mockCheckJWT,
+  workoutController.generateWorkoutPlan
+);
 
 describe('Workout AI Service', () => {
   let mockPrisma;
@@ -48,7 +51,7 @@ describe('Workout AI Service', () => {
   beforeEach(() => {
     // Reset des mocks
     jest.clearAllMocks();
-    
+
     // Récupérer les instances mockées
     mockPrisma = new PrismaClient();
     mockOpenAI = require('openai');
@@ -64,8 +67,8 @@ describe('Workout AI Service', () => {
           weight: 70,
           height: 175,
           fitness_goal: 'perte de poids',
-          intensity: 'modéré'
-        }
+          intensity: 'modéré',
+        },
       };
 
       mockPrisma.user.findUnique.mockResolvedValue(mockUser);
@@ -95,7 +98,7 @@ describe('Workout AI Service', () => {
       // Mock utilisateur sans profil
       const mockUser = {
         user_id: 1,
-        profile: null
+        profile: null,
       };
 
       mockPrisma.user.findUnique.mockResolvedValue(mockUser);
@@ -115,8 +118,13 @@ describe('Workout AI Service', () => {
     });
 
     it('should generate workout plan for different fitness goals', async () => {
-      const fitnessGoals = ['perte de poids', 'prise de masse', 'endurance', 'tonification'];
-      
+      const fitnessGoals = [
+        'perte de poids',
+        'prise de masse',
+        'endurance',
+        'tonification',
+      ];
+
       for (const goal of fitnessGoals) {
         const mockUser = {
           user_id: 1,
@@ -125,8 +133,8 @@ describe('Workout AI Service', () => {
             weight: 75,
             height: 180,
             fitness_goal: goal,
-            intensity: 'modéré'
-          }
+            intensity: 'modéré',
+          },
         };
 
         mockPrisma.user.findUnique.mockResolvedValue(mockUser);
@@ -146,7 +154,7 @@ describe('Workout AI Service', () => {
 
     it('should generate workout plan with different intensities', async () => {
       const intensities = ['faible', 'modéré', 'élevé'];
-      
+
       for (const intensity of intensities) {
         const mockUser = {
           user_id: 1,
@@ -155,8 +163,8 @@ describe('Workout AI Service', () => {
             weight: 70,
             height: 175,
             fitness_goal: 'tonification',
-            intensity: intensity
-          }
+            intensity: intensity,
+          },
         };
 
         mockPrisma.user.findUnique.mockResolvedValue(mockUser);
@@ -182,7 +190,9 @@ describe('Workout AI Service', () => {
 
     it('should handle database errors gracefully', async () => {
       // Mock d'une erreur de base de données
-      mockPrisma.user.findUnique.mockRejectedValue(new Error('Database connection failed'));
+      mockPrisma.user.findUnique.mockRejectedValue(
+        new Error('Database connection failed')
+      );
 
       const response = await request(app)
         .post('/api/workout/generate')
@@ -219,8 +229,8 @@ describe('Workout AI Service', () => {
           weight: 70,
           height: 175,
           fitness_goal: 'perte de poids',
-          intensity: 'modéré'
-        }
+          intensity: 'modéré',
+        },
       };
 
       mockPrisma.user.findUnique.mockResolvedValue(mockUser);
@@ -234,7 +244,7 @@ describe('Workout AI Service', () => {
 
       // Vérifier la progression sur la semaine
       const plan = response.body.plan;
-      
+
       // Vérifier que chaque jour a des exercices
       for (let i = 0; i < 7; i++) {
         expect(plan[i]).toHaveProperty('details');
@@ -251,8 +261,8 @@ describe('Workout AI Service', () => {
           weight: 75,
           height: 180,
           fitness_goal: 'tonification',
-          intensity: 'modéré'
-        }
+          intensity: 'modéré',
+        },
       };
 
       mockPrisma.user.findUnique.mockResolvedValue(mockUser);
@@ -266,7 +276,7 @@ describe('Workout AI Service', () => {
 
       // Vérifier que les exercices ont les bonnes propriétés
       const firstDay = response.body.plan[0];
-      firstDay.details.forEach(exercise => {
+      firstDay.details.forEach((exercise) => {
         expect(exercise).toHaveProperty('sets');
         expect(exercise).toHaveProperty('reps');
         expect(exercise).toHaveProperty('weight');
@@ -285,8 +295,8 @@ describe('Workout AI Service', () => {
           weight: 70,
           height: 175,
           fitness_goal: 'perte de poids',
-          intensity: 'modéré'
-        }
+          intensity: 'modéré',
+        },
       };
 
       mockPrisma.user.findUnique.mockResolvedValue(mockUser);
@@ -320,8 +330,8 @@ describe('Workout AI Service', () => {
           weight: 70,
           height: 175,
           fitness_goal: 'tonification',
-          intensity: 'modéré'
-        }
+          intensity: 'modéré',
+        },
       };
 
       mockPrisma.user.findUnique.mockResolvedValue(mockUser);
@@ -352,8 +362,8 @@ describe('Workout AI Service', () => {
           weight: 70,
           height: 175,
           fitness_goal: 'tonification',
-          intensity: 'modéré'
-        }
+          intensity: 'modéré',
+        },
       };
 
       mockPrisma.user.findUnique.mockResolvedValue(mockUser);
@@ -370,7 +380,8 @@ describe('Workout AI Service', () => {
       response.body.plan.forEach((day, index) => {
         const expectedDate = new Date(today);
         expectedDate.setDate(today.getDate() + index);
-        const expectedDateString = expectedDate.toISOString().split('T')[0] + 'T08:00:00Z';
+        const expectedDateString =
+          expectedDate.toISOString().split('T')[0] + 'T08:00:00Z';
         expect(day.date).toBe(expectedDateString);
       });
     });
@@ -383,8 +394,8 @@ describe('Workout AI Service', () => {
           weight: 70,
           height: 175,
           fitness_goal: 'tonification',
-          intensity: 'modéré'
-        }
+          intensity: 'modéré',
+        },
       };
 
       mockPrisma.user.findUnique.mockResolvedValue(mockUser);
@@ -398,7 +409,7 @@ describe('Workout AI Service', () => {
 
       // Vérifier les propriétés des exercices
       const firstDay = response.body.plan[0];
-      firstDay.details.forEach(exercise => {
+      firstDay.details.forEach((exercise) => {
         // Vérifier les propriétés de base
         expect(exercise).toHaveProperty('sets');
         expect(exercise).toHaveProperty('reps');
@@ -425,4 +436,4 @@ describe('Workout AI Service', () => {
       });
     });
   });
-}); 
+});

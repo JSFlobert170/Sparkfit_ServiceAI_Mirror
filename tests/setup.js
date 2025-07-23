@@ -19,4 +19,4 @@ beforeAll(async () => {
 afterAll(async () => {
   // Fermer la connexion à la base de données
   await prisma.$disconnect();
-}); 
+});

@@ -7,10 +7,14 @@ const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 exports.generateMealPlan = async (req, res) => {
   const userId = req.user.id;
   try {
-    const profileResult = await pool.query('SELECT * FROM "Profile" WHERE user_id = $1', [userId]);
+    const profileResult = await prisma.query(
+      'SELECT * FROM "Profile" WHERE user_id = $1',
+      [userId]
+    );
     const profile = profileResult.rows[0];
 
-    if (!profile) return res.status(404).json({ error: "Profil utilisateur non trouvé." });
+    if (!profile)
+      return res.status(404).json({ error: 'Profil utilisateur non trouvé.' });
 
     const prompt = `
       L'utilisateur a les caractéristiques suivantes :
@@ -22,16 +26,16 @@ exports.generateMealPlan = async (req, res) => {
     `;
 
     const completion = await openai.chat.completions.create({
-      model: "gpt-4",
+      model: 'gpt-4',
       messages: [
-        { role: "system", content: "Tu es un nutritionniste diplômé." },
-        { role: "user", content: prompt }
-      ]
+        { role: 'system', content: 'Tu es un nutritionniste diplômé.' },
+        { role: 'user', content: prompt },
+      ],
     });
 
     res.json({ mealPlan: completion.choices[0].message.content });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ error: "Erreur interne" });
+    res.status(500).json({ error: 'Erreur interne' });
   }
 };
