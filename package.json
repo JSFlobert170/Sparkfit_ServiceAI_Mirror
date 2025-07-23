@@ -8,6 +8,7 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "test": "jest --detectOpenHandles --forceExit",
     "prisma:generate": "cd ../prisma && npm run generate",
     "prisma:migrate": "cd ../prisma && npm run migrate:dev",
@@ -27,6 +28,10 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.31.0",
+    "@semantic-release/changelog": "^6.0.3",
+    "@semantic-release/git": "^10.0.1",
+    "@semantic-release/gitlab": "^12.1.1",
+    "@semantic-release/npm": "^11.0.3",
     "eslint": "^9.31.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.3",
@@ -34,6 +39,7 @@
     "nodemon": "^3.1.10",
     "prettier": "^3.6.2",
     "prisma": "^6.11.1",
+    "semantic-release": "^22.0.12",
     "supertest": "^7.0.0"
   }
 }
