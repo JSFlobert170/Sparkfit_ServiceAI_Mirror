@@ -275,14 +275,18 @@ function calculateExerciseTime(exercise, intensity) {
 
 // Fonction utilitaire pour calculer le temps de repos
 function calculateRestTime(goal, exercise) {
-  const restPeriods = REST_PERIODS[goal];
+  const normalizedGoal = normalizeGoal(goal);
+  const restPeriods =
+    REST_PERIODS[normalizedGoal] || REST_PERIODS['tonification']; // Valeur par défaut
   const totalRestBetweenSets = (exercise.sets - 1) * restPeriods.between_sets;
   return totalRestBetweenSets / 60; // Conversion en minutes
 }
 
 function calculateWorkoutDuration(exercises, goal, intensity) {
   let totalDuration = 0;
-  const restPeriods = REST_PERIODS[goal];
+  const normalizedGoal = normalizeGoal(goal);
+  const restPeriods =
+    REST_PERIODS[normalizedGoal] || REST_PERIODS['tonification']; // Valeur par défaut
 
   exercises.forEach((exercise, index) => {
     // Temps d'exercice
@@ -478,6 +482,7 @@ function normalizeGoal(goal) {
   const goalMapping = {
     lose_weight: 'perte de poids',
     gain_muscle: 'prise de masse',
+    'Gain muscle': 'prise de masse',
     build_endurance: 'endurance',
     tone_body: 'tonification',
   };
